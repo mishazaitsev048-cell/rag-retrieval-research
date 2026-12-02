@@ -18,7 +18,7 @@ class ansombl_mean:
         self.koefs = koefs
         self.max_count_frag = max_count_frag
 
-    def weight_means(self) -> list:
+    def weight_means(self, normalization=None) -> list:
         """Вызывает косинусовы расстояния у моделей,
         глобально страндартищирует и усредняет
         по взвешенному среднему.
@@ -28,10 +28,14 @@ class ansombl_mean:
                 "Нужно чтобы количество и порядок весов и моделей совпадали"
             )
         pred_cos_like = []
-        for model in self.models:
+        if normalization is not None and len(normalization) != len(self.models):
+            raise ValueError("Число пар параметров стандартизации не совпадает с числом моделей")
+        for i, model in enumerate(self.models):
             cos_like = model.cos_like
-            mean_like = np.mean(cos_like)
-            std_like = np.std(cos_like)
+            mean_like, std_like = (
+                (np.mean(cos_like), np.std(cos_like))
+                if normalization is None else normalization[i]
+            )
             if std_like == 0:
                 st_cos_like = (cos_like - mean_like) + 0.5
             else:

@@ -25,3 +25,9 @@ tsdae_model/
 *.tmp
 ~$*
 data/pretrained_vectors.txt
+
+# Application
+.venv*/
+.env.*
+.streamlit/secrets.toml
+*.log

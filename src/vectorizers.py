@@ -1,23 +1,13 @@
+from __future__ import annotations
+
 import numpy as np
 import random
-import fitz
-import gensim.downloader as api
 
 from pathlib import Path
 from scipy import sparse
 from sklearn.feature_extraction.text import TfidfVectorizer
-from gensim.models import Word2Vec
 from rank_bm25 import BM25Okapi, BM25Plus
-from datasets import Dataset
-from razdel import sentenize
-from model2vec import StaticModel
 
-from sentence_transformers import (
-    SentenceTransformer,
-    SentenceTransformerTrainer,
-    SentenceTransformerTrainingArguments,
-    losses,
-)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -44,6 +34,7 @@ def word2vec(
     а также матрицу векторов слов модели.
     q - список вопросов
     text - список фрагментов"""
+    import gensim.downloader as api
     res_text = []
     model = api.load("word2vec-ruscorpora-300")
     for i in text:
@@ -74,6 +65,7 @@ def word2vec_mean_tf_idf(q: list[str], text: list[str]) -> tuple[np.ndarray, np.
     а также матрицу векторов слов модели.
     q - список вопросов
     text - список фрагментов"""
+    import gensim.downloader as api
     res_text = []
     tfidf = TfidfVectorizer(lowercase=False, token_pattern=r"(?u)\b[\w-]+\b")
     tfidf.fit(text)
@@ -123,6 +115,7 @@ def word2vec_stady(q: list[str], text: list[str]) -> tuple[np.ndarray, np.ndarra
     Возвращает: матрицы векторов вопросов и фрагментов.
     q - список вопросов
     text - список фрагментов"""
+    from gensim.models import Word2Vec
     res_text = []
     res_q = []
     sentences = [i.split() for i in text]
@@ -163,6 +156,7 @@ def word2vec_tfidf_stady(q: list[str], text: list[str]) -> tuple[np.ndarray, np.
     Возвращает: матрицы векторов вопросов и фрагментов.
     q - список вопросов
     text - список фрагментов"""
+    from gensim.models import Word2Vec
     res_text = []
     res_q = []
     sentences = [i.split() for i in text]
@@ -316,13 +310,14 @@ def sent_transformer(q: list[str], text: list[str]) -> tuple[np.ndarray, np.ndar
     Возвращает: матрицы векторов вопросов и фрагментов.
     q - список вопросов
     text - список фрагментов"""
+    from sentence_transformers import SentenceTransformer
     model = SentenceTransformer(
         "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", device="cuda"
     )
     return transformer_encode(q, text, model, max_tokens=126)
 
 
-def sent_transformer_deepvk(q: list[str], text: list[str], model=None) -> tuple[np.ndarray, np.ndarray]:
+def sent_transformer_deepvk(q: list[str], text: list[str], model=None, batch_size: int = 16) -> tuple[np.ndarray, np.ndarray]:
     """Векторизует вопросы и фрагменты моделью USER-bge-m3.
     Длинные фрагменты разбиваются на части по 8000 токенов
     с последующим усреднением их эмбеддингов.
@@ -330,8 +325,9 @@ def sent_transformer_deepvk(q: list[str], text: list[str], model=None) -> tuple[
     q - список вопросов
     text - список фрагментов"""
     if model is None:
+        from sentence_transformers import SentenceTransformer
         model = SentenceTransformer("deepvk/USER-bge-m3", device="cuda")
-    return transformer_encode(q, text, model, max_tokens=8000)
+    return transformer_encode(q, text, model, max_tokens=8000, batch_size=batch_size)
 
 
 def sent_transformer_study(q: list[str], text: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -342,6 +338,12 @@ def sent_transformer_study(q: list[str], text: list[str]) -> tuple[np.ndarray, n
     Возвращает: матрицы векторов вопросов и фрагментов.
     q - список вопросов
     text - список фрагментов"""
+    import fitz
+    from datasets import Dataset
+    from sentence_transformers import SentenceTransformer
+    from sentence_transformers import SentenceTransformerTrainer
+    from sentence_transformers import SentenceTransformerTrainingArguments
+    from sentence_transformers import losses
     model = SentenceTransformer(
         "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", device="cuda"
     )
@@ -413,6 +415,13 @@ def sent_transformer_study_predlos(q: list[str], text: list[str]) -> tuple[np.nd
     Возвращает: матрицы векторов вопросов и фрагментов.
     q - список вопросов
     text - список фрагментов"""
+    import fitz
+    from datasets import Dataset
+    from razdel import sentenize
+    from sentence_transformers import SentenceTransformer
+    from sentence_transformers import SentenceTransformerTrainer
+    from sentence_transformers import SentenceTransformerTrainingArguments
+    from sentence_transformers import losses
     model = SentenceTransformer(
         "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", device="cuda"
     )
@@ -477,7 +486,7 @@ def sent_transformer_study_predlos(q: list[str], text: list[str]) -> tuple[np.nd
     return transformer_encode(q, text, model, max_tokens=126)
 
 
-def sent_transformer_multilingual(q: list[str], text: list[str], model=None) -> tuple[np.ndarray, np.ndarray]:
+def sent_transformer_multilingual(q: list[str], text: list[str], model=None, batch_size: int = 16) -> tuple[np.ndarray, np.ndarray]:
     """Векторизует вопросы и фрагменты моделью multilingual-e5-base
     с использованием префиксов query и passage.
     Длинные фрагменты разбиваются на части по 500 токенов
@@ -486,8 +495,9 @@ def sent_transformer_multilingual(q: list[str], text: list[str], model=None) -> 
     q - список вопросов
     text - список фрагментов"""
     if model is None:
+        from sentence_transformers import SentenceTransformer
         model = SentenceTransformer("intfloat/multilingual-e5-base", device="cuda")
-    return transformer_encode(q, text, model, max_tokens=500, query_prefix="query: ", passage_prefix="passage: ")
+    return transformer_encode(q, text, model, max_tokens=500, query_prefix="query: ", passage_prefix="passage: ", batch_size=batch_size)
 
 
 def sent_transformer_study_predlos_multilingual(q: list[str], text: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -498,6 +508,13 @@ def sent_transformer_study_predlos_multilingual(q: list[str], text: list[str]) -
     Возвращает: матрицы векторов вопросов и фрагментов.
     q - список вопросов
     text - список фрагментов"""
+    import fitz
+    from datasets import Dataset
+    from razdel import sentenize
+    from sentence_transformers import SentenceTransformer
+    from sentence_transformers import SentenceTransformerTrainer
+    from sentence_transformers import SentenceTransformerTrainingArguments
+    from sentence_transformers import losses
     model = SentenceTransformer("intfloat/multilingual-e5-base", device="cuda")
     # Дообучение
     doc = fitz.open(DATA_DIR / "voron-ml-1.pdf")
@@ -580,6 +597,7 @@ def model2vec(q: list[str], text: list[str]) -> tuple[np.ndarray, np.ndarray]:
     Возвращает: матрицы векторов вопросов и фрагментов.
     q - список вопросов
     text - список фрагментов"""
+    from model2vec import StaticModel
     model = StaticModel.from_pretrained("minishlab/potion-multilingual-128M")
 
     res_text = model.encode(text, batch_size=32)
